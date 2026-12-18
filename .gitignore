@@ -1,0 +1,22 @@
+# 外部参考源码与开发过程文档（不随项目分发）
+references/
+docs/
+
+# 构建与调试产物
+bin/
+obj/
+*.log
+*.tmp
+*.corrupt-*
+
+# IDE / 系统
+.vs/
+.idea/
+*.user
+*.suo
+Thumbs.db
+desktop.ini
+
+# .NET
+artifacts/
+TestResults/

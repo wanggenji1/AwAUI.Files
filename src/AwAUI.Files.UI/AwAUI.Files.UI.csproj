@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>AwAUI.Files.UI</RootNamespace>
+    <AwAUIDirectBindings>true</AwAUIDirectBindings>
+    <AwAUIMarkupNamespaces>AwAUI.Files.UI</AwAUIMarkupNamespaces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AwAUIGlobalStylesheet Include="Styles/app.css" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI" Version="$(AwAUIVersion)" />
+    <PackageReference Include="AwAUI.Markup" Version="$(AwAUIVersion)" PrivateAssets="all" />
+    <PackageReference Include="AwAUI.Icons.Lucide" Version="$(AwAUIVersion)" />
+    <PackageReference Include="AwAUI.Controls.DataGrid" Version="$(AwAUIVersion)" />
+    <PackageReference Include="AwAUI.Themes.Fluent" Version="$(AwAUIVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AwAUI.Files.Core/AwAUI.Files.Core.csproj" />
+  </ItemGroup>
+</Project>

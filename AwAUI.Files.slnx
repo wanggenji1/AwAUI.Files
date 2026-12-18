@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AwAUI.Files.Core/AwAUI.Files.Core.csproj" />
+    <Project Path="src/AwAUI.Files.UI/AwAUI.Files.UI.csproj" />
+    <Project Path="src/AwAUI.Files.Desktop/AwAUI.Files.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AwAUI.Files.Core.Tests/AwAUI.Files.Core.Tests.csproj" />
+  </Folder>
+</Solution>

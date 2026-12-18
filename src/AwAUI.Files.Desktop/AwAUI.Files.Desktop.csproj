@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>AwAUI.Files.Desktop</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI" Version="$(AwAUIVersion)" />
+    <PackageReference Include="AwAUI.Desktop" Version="$(AwAUIVersion)" />
+    <PackageReference Include="AwAUI.Desktop.Windows" Version="$(AwAUIVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AwAUI.Files.UI/AwAUI.Files.UI.csproj" />
+  </ItemGroup>
+</Project>

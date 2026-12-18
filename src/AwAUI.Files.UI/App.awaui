@@ -1,0 +1,1316 @@
+<div class="@RootClass()" style="--side-w: @(_sidebarWidth.Value)px" tabindex="0" @onkeydown="OnKeyDown" @onpointerdown="OnRootPointerDown">
+    <div class="titlebar" @onpointerdown="OnTitlebarPointerDown">
+        <div class="icon-btn" @onclick="GoBack" title="后退 (Alt+←)"><Icon Document="@LucideIcons.ArrowLeft" Size="16px" /></div>
+        <div class="icon-btn" @onclick="GoForward" title="前进 (Alt+→)"><Icon Document="@LucideIcons.ArrowRight" Size="16px" /></div>
+        <div class="icon-btn" @onclick="Refresh" title="刷新 (F5)"><Icon Document="@LucideIcons.RefreshCw" Size="15px" /></div>
+        <div class="icon-btn" @onclick="ToggleSidebar" title="显示或隐藏侧栏"><Icon Document="@UiIcons.Sidebar" Size="16px" /></div>
+        <div class="search-wrap">
+            <div class="search-box" @onclick="OpenSearch">
+                <Icon Document="@LucideIcons.Search" Size="14px" />
+                <input class="search-input" @ref="_searchInputRef" value="@_search.Value" @oninput="@(e => { _search.Value = e.Value; OnSearchInput(); })" @onkeydown="OnSearchKeyDown" placeholder="搜索当前文件夹" @onfocus="OpenSearch" />
+                <div class="search-tag" @onclick="OpenSearch">@_searchScope.Value</div>
+            </div>
+        </div>
+        <div class="icon-btn" @onclick="ToggleTaskCenter" title="操作历史 / 任务进度"><Icon Document="@UiIcons.Archive" Size="15px" /></div>
+        @if (TabsAt("titlebar"))
+        {
+            <div class="tabbar tabbar-titlebar">
+                @foreach (var tab in _tabs.Value)
+                {
+                    <ContextMenu @key="tab.Id" Items="@TabMenuItems(tab)">
+                        <div class="@TabClass(tab)" @onclick="@(() => SwitchTab(tab.Id))">
+                            <Icon Document="@TabIcon(tab)" Size="13px" />
+                            <text>@tab.Title</text>
+                            <div class="tab-close" @onclick="@(() => CloseTab(tab.Id))"><Icon Document="@LucideIcons.X" Size="10px" /></div>
+                        </div>
+                    </ContextMenu>
+                }
+                <div class="icon-btn" @onclick="AddTab"><Icon Document="@LucideIcons.Plus" Size="13px" /></div>
+            </div>
+        }
+        <div class="window-btn" @onclick="MinimizeWindow" title="最小化"><Icon Document="@LucideIcons.Minus" Size="14px" /></div>
+        <div class="window-btn" @onclick="ToggleMaximize" title="最大化 / 还原"><Icon Document="@UiIcons.WindowMax" Size="14px" /></div>
+        <div class="window-btn close-btn" @onclick="CloseWindow" title="关闭"><Icon Document="@LucideIcons.X" Size="14px" /></div>
+    </div>
+
+    <div class="main-body">
+        <div class="sidebar">
+                @if (TabsAt("side"))
+                {
+                    <div class="tabbar tabbar-side">
+                        @foreach (var tab in _tabs.Value)
+                        {
+                            <ContextMenu @key="tab.Id" Items="@TabMenuItems(tab)">
+                                <div class="@TabClass(tab)" @onclick="@(() => SwitchTab(tab.Id))">
+                                    <Icon Document="@TabIcon(tab)" Size="14px" />
+                                    <text>@tab.Title</text>
+                                    <div class="tab-close" @onclick="@(() => CloseTab(tab.Id))"><Icon Document="@LucideIcons.X" Size="11px" /></div>
+                                </div>
+                            </ContextMenu>
+                        }
+                        <div class="icon-btn" @onclick="AddTab"><Icon Document="@LucideIcons.Plus" Size="14px" /></div>
+                    </div>
+                }
+                <div class="@SideHomeClass()" @onclick="OpenHome">
+                    <Icon Document="@LucideIcons.LayoutDashboard" Size="16px" />
+                    <text>主页</text>
+                </div>
+
+                <div class="tree-row tree-depth-0 side-section-row" @onclick="ToggleFavorites">
+                    <div class="tree-caret"><Icon Document="@(_favoritesOpen.Peek() ? LucideIcons.ChevronDown : LucideIcons.ChevronRight)" Size="12px" /></div>
+                    <text class="side-section">收藏夹</text>
+                </div>
+                @if (_favoritesOpen.Value)
+                {
+                    <div class="fav-grid">
+                        @foreach (var fav in _favorites)
+                        {
+                            <div @key="fav.Label" class="fav-item" @onclick="@(() => FavoriteClick(fav.Label))">
+                                <Svg Document="@FileIcons.Favorite(fav.Label)" Width="24" Height="24" />
+                                <text>@fav.Label</text>
+                            </div>
+                        }
+                    </div>
+                    @foreach (string favPath in _userFavorites.Value)
+                    {
+                        <ContextMenu @key="favPath" Items="@FavoriteMenuItems(favPath)">
+                            <div class="side-row" @onclick="@(() => Navigate(favPath))">
+                                <Icon Document="@LucideIcons.Folder" Size="15px" Class="fav-cyan" />
+                                <text>@FavoriteDisplayName(favPath)</text>
+                            </div>
+                        </ContextMenu>
+                    }
+                }
+
+                @if (GetBool("RecycleBinPinned"))
+                {
+                    <div class="side-row" @onclick="OpenRecycle">
+                        <Icon Document="@UiIcons.Trash" Size="15px" />
+                        <text>回收站</text>
+                    </div>
+                }
+                <div class="tree-row tree-depth-0" @onclick="ToggleStagingTree">
+                    <div class="tree-caret"><Icon Document="@(_stagingTreeOpen.Peek() ? LucideIcons.ChevronDown : LucideIcons.ChevronRight)" Size="12px" /></div>
+                    <Icon Document="@UiIcons.Archive" Size="15px" />
+                    <text class="tree-name">暂存站</text>
+                </div>
+                @if (_stagingTreeOpen.Value)
+                {
+                    @foreach (var item in VirtualFolderService.GetStaging())
+                    {
+                        <div @key="item.FullPath" class="tree-row tree-depth-1" @onclick="OpenStaging">
+                            <Icon Document="@LucideIcons.Folder" Size="14px" />
+                            <text class="tree-name">@item.Name</text>
+                        </div>
+                    }
+                }
+
+                <text class="side-section">此电脑</text>
+                @foreach (var node in TreeVisibleRows())
+                {
+                    <div @key="node.Path" class="@TreeRowClass(node)" @onclick="@(() => TreeNodeClick(node))">
+                        <div class="tree-caret" @onclick="@(e => { e.StopPropagation(); ToggleTreeNode(node.Path); })"><Icon Document="@TreeCaretIcon(node)" Size="12px" /></div>
+                        @if (node.Kind == "drive")
+                        {
+                            <Svg Document="@FileIcons.DriveIcon" Width="15" Height="15" />
+                        }
+                        else
+                        {
+                            <Icon Document="@LucideIcons.Folder" Size="15px" />
+                        }
+                        <text class="tree-name">@node.Name</text>
+                        @if (node.Kind == "drive" && node.Extra.Length > 0)
+                        {
+                            <text class="tree-size">@node.Extra</text>
+                        }
+                    </div>
+                    @if (node.Kind == "drive")
+                    {
+                        <ProgressBar @key="node.Path" Value="@DrivePercent(node.Path)" Minimum="0" Maximum="100" Class="mini-progress tree-progress" />
+                    }
+                }
+
+                <div class="side-section-row">
+                    <text class="side-section">网络</text>
+                    <div class="side-section-btn" @onclick="OpenNetworkDialog" title="添加网络位置（共享文件夹 / SFTP / WebDAV）">
+                        <Icon Document="@LucideIcons.Plus" Size="12px" />
+                    </div>
+                </div>
+                <div class="tree-row tree-depth-0" @onclick="ToggleNetworkTree">
+                    <div class="tree-caret"><Icon Document="@(_networkTreeOpen.Peek() ? LucideIcons.ChevronDown : LucideIcons.ChevronRight)" Size="12px" /></div>
+                    <Icon Document="@UiIcons.Plug" Size="15px" />
+                    <text class="tree-name">网络</text>
+                </div>
+                @if (_networkTreeOpen.Value)
+                {
+                    @foreach (var loc in _networkLocations)
+                    {
+                        <div @key="loc.path" class="tree-row tree-depth-1" @onclick="@(() => Navigate(loc.path))">
+                            <Icon Document="@UiIcons.Plug" Size="14px" />
+                            <text class="tree-name">@loc.Name</text>
+                            @if (loc.Kind == "custom")
+                            {
+                                <div class="side-net-del" @onclick="@(() => RemoveNetworkLocation(loc.path))" title="移除此网络位置">
+                                    <Icon Document="@LucideIcons.X" Size="11px" />
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (_networkLocations.Length == 0)
+                    {
+                        <div class="tree-row tree-depth-1"><text class="tree-name">无网络位置，点上方 + 添加</text></div>
+                    }
+                }
+
+                <div class="side-footer">
+                    <div class="side-row" @onclick="OpenSettings">
+                        <Icon Document="@LucideIcons.Settings" Size="15px" />
+                        <text>设置</text>
+                    </div>
+                    <div class="side-row" @onclick="CheckForUpdates">
+                        <Icon Document="@LucideIcons.RefreshCw" Size="15px" />
+                        <text>检查更新</text>
+                    </div>
+                </div>
+            </div>
+        @if (!GetBool("SidebarHoverExpand") && _sidebarOpen.Value)
+        {
+            <div class="side-splitter" title="拖动调整侧栏宽度"
+                 @onpointerdown="OnSplitterDown" @onpointermove="OnSplitterMove"
+                 @onpointerup="OnSplitterUp" @onpointercancel="OnSplitterUp" />
+        }
+
+        <div class="content-pane">
+            @if (_searchOpen.Value)
+            {
+                <div class="search-panel">
+                    <div class="search-panel-head">
+                        <text class="section-title">搜索选项</text>
+                        <div class="search-panel-actions">
+                            @if (HasAnyFilter())
+                            {
+                                <div class="search-clear" @onclick="ClearFilters">清除筛选</div>
+                            }
+                            <div class="icon-btn" @onclick="CloseSearch"><Icon Document="@LucideIcons.X" Size="14px" /></div>
+                        </div>
+                    </div>
+                    <text class="filter-caption">搜索范围</text>
+                    <div class="chip-row">
+                        @foreach (var scope in SearchScopes())
+                        {
+                            <div @key="scope" class="@ScopeClass(scope)" @onclick="@(() => SelectScope(scope))">@scope</div>
+                        }
+                    </div>
+                    <text class="filter-caption">筛选条件</text>
+                    <div class="chip-row">
+                        <div class="filter-wrap" @onpointerdown="e => e.StopPropagation()">
+                            <div class="@FilterChipClass("type")" @onclick="@(() => ToggleFilterMenu("type"))">
+                                <text>@FilterLabel("type")</text><Icon Document="@LucideIcons.ChevronDown" Size="12px" />
+                            </div>
+                            @if (_openFilter.Value == "type")
+                            {
+                                <div class="filter-menu">
+                                    @foreach (var option in TypeFilterOptions())
+                                    {
+                                        <div @key="option.Value" class="@FilterOptionClass("type", option.Value)" @onclick="@(() => SetFilter("type", option.Value))">
+                                            <text>@option.Label</text>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="filter-wrap" @onpointerdown="e => e.StopPropagation()">
+                            <div class="@FilterChipClass("size")" @onclick="@(() => ToggleFilterMenu("size"))">
+                                <text>@FilterLabel("size")</text><Icon Document="@LucideIcons.ChevronDown" Size="12px" />
+                            </div>
+                            @if (_openFilter.Value == "size")
+                            {
+                                <div class="filter-menu">
+                                    @foreach (var option in SizeFilterOptions())
+                                    {
+                                        <div @key="option.Value" class="@FilterOptionClass("size", option.Value)" @onclick="@(() => SetFilter("size", option.Value))">
+                                            <text>@option.Label</text>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="filter-wrap" @onpointerdown="e => e.StopPropagation()">
+                            <div class="@FilterChipClass("date")" @onclick="@(() => ToggleFilterMenu("date"))">
+                                <text>@FilterLabel("date")</text><Icon Document="@LucideIcons.ChevronDown" Size="12px" />
+                            </div>
+                            @if (_openFilter.Value == "date")
+                            {
+                                <div class="filter-menu">
+                                    @foreach (var option in DateFilterOptions())
+                                    {
+                                        <div @key="option.Value" class="@FilterOptionClass("date", option.Value)" @onclick="@(() => SetFilter("date", option.Value))">
+                                            <text>@option.Label</text>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div class="setting-text">
+                            <text>搜索文件内容</text>
+                            <text class="setting-hint">在文本类文件前 256KB 内查找文字（txt / 代码 / 日志 / csv 等）</text>
+                        </div>
+                        <ToggleSwitch IsChecked="@_searchContent.Value"
+                                      IsCheckedChanged="@(v => { _searchContent.Value = v; Refresh(); })" />
+                    </div>
+                    @if (GetBool("SearchHistory") && _search.Value.Length == 0 && _searchHistory.Value.Length > 0)
+                    {
+                        <text class="filter-caption">最近搜索</text>
+                        <div class="chip-row">
+                            @foreach (string term in _searchHistory.Value)
+                            {
+                                <div @key="term" class="chip chip-history" @onclick="@(() => UseHistory(term))">@term</div>
+                            }
+                            <div class="chip chip-history-clear" @onclick="ClearHistory">清除</div>
+                        </div>
+                    }
+                    @if (GetBool("RememberFolders") && _search.Value.Length == 0 && _searchFolders.Value.Length > 0)
+                    {
+                        <text class="filter-caption">最近搜索过的文件夹</text>
+                        <div class="chip-row">
+                            @foreach (string folder in _searchFolders.Value)
+                            {
+                                <div @key="folder" class="chip chip-history" @onclick="@(() => UseSearchFolder(folder))">@LeafName(folder)</div>
+                            }
+                            <div class="chip chip-history-clear" @onclick="ClearSearchFolders">清除</div>
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (TabsAt("top"))
+            {
+                <div class="tabbar">
+                    @foreach (var tab in _tabs.Value)
+                    {
+                        <ContextMenu @key="tab.Id" Items="@TabMenuItems(tab)">
+                            <div class="@TabClass(tab)" @onclick="@(() => SwitchTab(tab.Id))">
+                                <Icon Document="@TabIcon(tab)" Size="14px" />
+                                <text>@tab.Title</text>
+                                <div class="tab-close" @onclick="@(() => CloseTab(tab.Id))"><Icon Document="@LucideIcons.X" Size="11px" /></div>
+                            </div>
+                        </ContextMenu>
+                    }
+                    <div class="icon-btn" @onclick="AddTab"><Icon Document="@LucideIcons.Plus" Size="14px" /></div>
+                </div>
+            }
+
+            @if (_page.Value == "settings")
+            {
+                <div class="settings-body">
+                    <div class="settings-nav">
+                        @foreach (var category in _settingCategories)
+                        {
+                            <div @key="category" class="@SettingsNavClass(category)" @onclick="@(() => SelectCategory(category))">
+                                <Icon Document="@CategoryIcon(category)" Size="14px" />
+                                <text>@category</text>
+                            </div>
+                        }
+                    </div>
+                    <div class="settings-content">
+                        <div class="settings-head">
+                            <text class="settings-title">@_settingCategory.Value</text>
+                            <div class="settings-head-right">
+                                <div class="settings-search">
+                                    <Icon Document="@LucideIcons.Search" Size="14px" />
+                                    <input class="settings-search-input" value="@_settingQuery.Value"
+                                           @oninput="@(e => _settingQuery.Value = e.Value)"
+                                           @onkeydown="OnSettingsSearchKeyDown"
+                                           placeholder="搜索全部设置项…" />
+                                    @if (_settingQuery.Value.Length > 0)
+                                    {
+                                        <div class="settings-search-clear" @onclick="@(() => _settingQuery.Value = "")">
+                                            <Icon Document="@LucideIcons.X" Size="11px" />
+                                        </div>
+                                    }
+                                </div>
+                                <text class="settings-autosave">更改即时生效并自动保存</text>
+                            </div>
+                        </div>
+                        <div class="settings-scroll">
+                        @foreach (SettingGroup group in FilteredSettingGroups())
+                        {
+                            <div @key="group.Title" class="settings-card">
+                                <text class="settings-card-title">@T(group.Title)</text>
+                                @foreach (SettingItem item in group.Items)
+                                {
+                                    <div @key="item.Key + item.Title" class="@(item.Kind == "note" ? "setting-row setting-row-note" : "setting-row")">
+                                        @if (item.Kind == "note")
+                                        {
+                                            <div class="setting-text">
+                                                @if (item.Title.Length > 0)
+                                                {
+                                                    <text>@T(item.Title)</text>
+                                                }
+                                                @if (item.Hint is not null)
+                                                {
+                                                    <text class="setting-hint">@T(item.Hint)</text>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="setting-text">
+                                                <text>@T(item.Title)</text>
+                                                @if (item.Unsupported)
+                                                {
+                                                    <text class="setting-hint">当前版本暂未实现，仅保留偏好记录</text>
+                                                }
+                                                else if (item.Hint is not null)
+                                                {
+                                                    <text class="setting-hint">@T(item.Hint)</text>
+                                                }
+                                            </div>
+                                            @if (item.Unsupported)
+                                            {
+                                                <div class="setting-unsupported">
+                                                    <text class="setting-unsupported-value">@UnsupportedValueText(item)</text>
+                                                    <text class="setting-badge">未实现</text>
+                                                </div>
+                                            }
+                                            else if (item.Kind == "toggle")
+                                            {
+                                                <ToggleSwitch IsChecked="@GetBool(item.Key)"
+                                                              IsCheckedChanged="@(value => SetBool(item.Key, value))" />
+                                            }
+                                            else if (item.Kind == "combo")
+                                            {
+                                                <ComboBox ItemsSource="@LocalizedOptions(item.Options)"
+                                                          SelectedIndex="@GetIndex(item.Key, item.Options)"
+                                                          SelectedIndexChanged="@(index => SetIndex(item.Key, item.Options, index))" />
+                                            }
+                                            else if (item.Kind == "action")
+                                            {
+                                                <div class="dual-toggle" @onclick="@(() => RunSettingAction(item.Key))">@item.ActionLabel</div>
+                                            }
+                                            else if (item.Kind == "shortcut")
+                                            {
+                                                <div class="@(_capturingCommand.Value == item.Key ? "shortcut-key shortcut-key-capturing" : "shortcut-key")"
+                                                     @onclick="@(() => BeginCapture(item.Key))">
+                                                    <text>@ShortcutRowText(item.Key)</text>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                        @if (FilteredSettingGroups().Length == 0)
+                        {
+                            <div class="settings-empty">没有匹配的设置项</div>
+                        }
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="breadcrumb">
+                    @if (_pathEditOpen.Value)
+                    {
+                        <div class="path-edit-wrap" @onpointerdown="e => e.StopPropagation()">
+                            <input class="path-edit" value="@_pathEditValue.Value"
+                                   @oninput="@(e => { _pathEditValue.Value = e.Value; OnPathEditInput(); })"
+                                   @onkeydown="OnPathEditKeyDown" />
+                            @if (_pathSuggestions.Value.Length > 0)
+                            {
+                                <div class="path-suggest">
+                                    @foreach (string suggestion in _pathSuggestions.Value)
+                                    {
+                                        <div @key="suggestion" class="path-suggest-item" @onclick="@(() => AcceptSuggestion(suggestion))">@suggestion</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="nav-btn" @onclick="GoBack" title="后退 (Alt+←)"><Icon Document="@LucideIcons.ArrowLeft" Size="15px" /></div>
+                        <div class="nav-btn" @onclick="GoForward" title="前进 (Alt+→)"><Icon Document="@LucideIcons.ArrowRight" Size="15px" /></div>
+                        <div class="nav-btn" @onclick="GoUp" title="返回上级 (Backspace)"><Icon Document="@UiIcons.ArrowUp" Size="15px" /></div>
+                        <div class="breadcrumb-path-bar" @onclick="OpenPathEditor" title="点击编辑路径 (Ctrl+L)">
+                            @foreach (var segment in BreadcrumbSegments())
+                            {
+                                <Icon @key="@("chev-" + segment.Path)" Document="@LucideIcons.ChevronRight" Size="13px" />
+                                <div @key="segment.Path" class="breadcrumb-item" @onclick="@(() => Navigate(segment.Path))">@segment.Label</div>
+                            }
+                        </div>
+                        <div class="nav-btn" @onclick="Refresh" title="刷新 (F5)"><Icon Document="@LucideIcons.RefreshCw" Size="14px" /></div>
+                        <div class="nav-spacer"></div>
+                        <div class="nav-tools" @onpointerdown="e => e.StopPropagation()">
+                            <div class="nav-tool @(_sortMenuOpen.Value ? "is-active" : "")" @onclick="ToggleSortMenu" title="排序"><Icon Document="@LucideIcons.ChevronsUpDown" Size="15px" /></div>
+                            @if (_sortMenuOpen.Value)
+                            {
+                                <div class="sort-menu">
+                                    <div @key="1" class="sort-menu-item" @onclick="@(() => SortBy(FileSortColumn.Name))"><text>名称</text>@if (_sortColumn.Value == FileSortColumn.Name) { <Icon Document="@LucideIcons.Check" Size="13px" /> }</div>
+                                    <div @key="2" class="sort-menu-item" @onclick="@(() => SortBy(FileSortColumn.Modified))"><text>修改日期</text>@if (_sortColumn.Value == FileSortColumn.Modified) { <Icon Document="@LucideIcons.Check" Size="13px" /> }</div>
+                                    <div @key="5" class="sort-menu-item" @onclick="@(() => SortBy(FileSortColumn.Created))"><text>创建日期</text>@if (_sortColumn.Value == FileSortColumn.Created) { <Icon Document="@LucideIcons.Check" Size="13px" /> }</div>
+                                    <div @key="3" class="sort-menu-item" @onclick="@(() => SortBy(FileSortColumn.Type))"><text>类型</text>@if (_sortColumn.Value == FileSortColumn.Type) { <Icon Document="@LucideIcons.Check" Size="13px" /> }</div>
+                                    <div @key="6" class="sort-menu-item" @onclick="@(() => SortBy(FileSortColumn.Extension))"><text>扩展名</text>@if (_sortColumn.Value == FileSortColumn.Extension) { <Icon Document="@LucideIcons.Check" Size="13px" /> }</div>
+                                    <div @key="4" class="sort-menu-item" @onclick="@(() => SortBy(FileSortColumn.Size))"><text>大小</text>@if (_sortColumn.Value == FileSortColumn.Size) { <Icon Document="@LucideIcons.Check" Size="13px" /> }</div>
+                                    <div class="sort-menu-item" @onclick="@(() => SetSortDirection(false))"><text>递增 ↑</text>@if (!_descending.Value) { <Icon Document="@LucideIcons.Check" Size="13px" /> }</div>
+                                    <div class="sort-menu-item" @onclick="@(() => SetSortDirection(true))"><text>递减 ↓</text>@if (_descending.Value) { <Icon Document="@LucideIcons.Check" Size="13px" /> }</div>
+                                </div>
+                            }
+                            <div class="nav-tool @(_showHidden.Value ? "is-active" : "")" @onclick="ToggleHidden" title="@(_showHidden.Value ? "隐藏文件" : "显示隐藏文件")"><Icon Document="@(_showHidden.Value ? UiIcons.Eye : UiIcons.EyeOff)" Size="15px" /></div>
+                            <div class="nav-tool @(_viewMode.Value == "list" ? "is-active" : "")" @onclick="ToggleViewMode" title="@ViewModeLabel"><Icon Document="@LucideIcons.LayoutDashboard" Size="15px" /></div>
+                            <div class="nav-tool @(_columnsMenuOpen.Value ? "is-active" : "")" @onclick="ToggleColumnsMenu" title="列"><Icon Document="@UiIcons.Layout" Size="15px" /></div>
+                            @if (_columnsMenuOpen.Value)
+                            {
+                                <div class="columns-menu">
+                                    <text class="columns-menu-title">显示的列</text>
+                                    @for (int i = 0; i < FileColumns.All.Length; i++)
+                                    {
+                                        int idx = i;
+                                        <div @key="idx" class="columns-menu-item" @onclick="@(() => ToggleColumn(idx))">
+                                            <text>@(ToggleColumnGlyph(idx))</text><text>@FileColumns.All[idx].Header</text>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            <div class="nav-tool @(_dualPane.Value ? "is-active" : "")" @onclick="ToggleDualPane" title="@(_dualPane.Value ? "单栏" : "双栏")"><Icon Document="@LucideIcons.PanelLeft" Size="15px" /></div>
+                            <div class="nav-tool" @onclick="SelectAll" title="全选"><Icon Document="@LucideIcons.Check" Size="15px" /></div>
+                        </div>
+                    }
+                </div>
+
+                @if (AllTags().Length > 0)
+                {
+                    <div class="tag-filter-bar">
+                        <text class="tag-filter-label">标签</text>
+                        @foreach (string tag in AllTags())
+                        {
+                            <div @key="tag" class="@(string.Equals(_tagFilter.Peek(), tag, StringComparison.OrdinalIgnoreCase) ? "tag-chip tag-chip-active" : "tag-chip")" @onclick="@(() => SetTagFilter(tag))">@tag</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(_tagFilter.Peek()))
+                        {
+                            <div class="tag-chip tag-chip-clear" @onclick="@(() => SetTagFilter(_tagFilter.Peek()))">清除</div>
+                        }
+                    </div>
+                }
+
+                @if (_renameOpen.Value)
+                {
+                    <div class="rename-bar">
+                        <text>重命名为</text>
+                        <input class="rename-input" value="@_renameText.Value" @oninput="@(e => _renameText.Value = e.Value)" @onkeydown="OnRenameKeyDown" />
+                        <div class="rename-btn" @onclick="CommitRename">确定</div>
+                        <div class="rename-btn" @onclick="CancelRename">取消</div>
+                    </div>
+                }
+
+                @if (_batchRenameOpen.Value)
+                {
+                    <div class="rename-bar">
+                        <text>批量重命名（@(_selectedPaths.Value.Count) 项）</text>
+                        <input class="rename-input" value="@_batchPrefix.Value" @oninput="@(e => _batchPrefix.Value = e.Value)" placeholder="名称前缀" />
+                        <text>起始</text>
+                        <input class="rename-input rename-num" value="@_batchStart.Value" @oninput="@(e => _batchStart.Value = e.Value)" />
+                        <div class="rename-btn" @onclick="CommitBatchRename">确定</div>
+                        <div class="rename-btn" @onclick="@(() => _batchRenameOpen.Value = false)">取消</div>
+                    </div>
+                }
+
+                @if (_openWithEntry is not null)
+                {
+                    <div class="modal-overlay" @onclick="@(() => _openWithEntry = null)">
+                        <div class="props-dialog" @onclick="@(e => e.StopPropagation())">
+                            <div class="props-head">
+                                <text class="details-title">打开方式 — @_openWithEntry.Name</text>
+                                <div class="icon-btn" @onclick="@(() => _openWithEntry = null)"><Icon Document="@LucideIcons.X" Size="14px" /></div>
+                            </div>
+                            <div class="detail-line"><text class="detail-key">选择程序</text><div class="confirm-btn" @onclick="PickOpenWithProgram">浏览…</div></div>
+                            <div class="openwith-programs">
+                                @foreach (string program in OpenWithPrograms())
+                                {
+                                    <div @key="program" class="openwith-item" @onclick="@(() => ApplyOpenWith(program))"><text>@Path.GetFileName(program)</text></div>
+                                }
+                            </div>
+                            <div class="confirm-actions">
+                                <div class="confirm-btn" @onclick="@(() => _openWithEntry = null)">取消</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (_tagModalOpen.Value)
+                {
+                    <div class="modal-overlay" @onclick="CloseTagModal">
+                        <div class="props-dialog" @onclick="@(e => e.StopPropagation())">
+                            <div class="props-head">
+                                <text class="details-title">管理标签 — @(_tagTargetPath is null ? "" : Path.GetFileName(_tagTargetPath))</text>
+                                <div class="icon-btn" @onclick="CloseTagModal"><Icon Document="@LucideIcons.X" Size="14px" /></div>
+                            </div>
+                            <div class="detail-line">
+                                <input class="rename-input" value="@_tagInput.Value" @oninput="@(e => _tagInput.Value = e.Value)" placeholder="输入标签名" />
+                                <div class="confirm-btn" @onclick="AddTagToTarget">添加</div>
+                            </div>
+                            <div class="openwith-programs">
+                                @foreach (string tag in _tagTargetPath is null ? Array.Empty<string>() : TagService.TagsOf(_settings, _tagTargetPath))
+                                {
+                                    <div @key="tag" class="openwith-item" @onclick="@(() => RemoveTagFromTarget(tag))"><text>@tag ✕</text></div>
+                                }
+                            </div>
+                            <div class="confirm-actions">
+                                <div class="confirm-btn" @onclick="CloseTagModal">完成</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (_renameTabModalOpen.Value)
+                {
+                    <div class="modal-overlay" @onclick="@(() => _renameTabModalOpen.Value = false)">
+                        <div class="props-dialog" @onclick="@(e => e.StopPropagation())">
+                            <div class="props-head"><text class="details-title">重命名标签页</text></div>
+                            <div class="detail-line">
+                                <input class="rename-input" value="@_renameTabInput.Value" @oninput="@(e => _renameTabInput.Value = e.Value)" placeholder="标签页名称（留空恢复默认）" />
+                            </div>
+                            <div class="confirm-actions">
+                                <div class="confirm-btn" @onclick="CommitRenameTab">确定</div>
+                                <div class="confirm-btn" @onclick="@(() => _renameTabModalOpen.Value = false)">取消</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (_favRenameModalOpen.Value)
+                {
+                    <div class="modal-overlay" @onclick="@(() => _favRenameModalOpen.Value = false)">
+                        <div class="props-dialog" @onclick="@(e => e.StopPropagation())">
+                            <div class="props-head"><text class="details-title">重命名收藏夹</text></div>
+                            <div class="detail-line">
+                                <input class="rename-input" value="@_favRenameInput.Value" @oninput="@(e => _favRenameInput.Value = e.Value)" placeholder="显示名称（留空恢复默认）" />
+                            </div>
+                            <div class="confirm-actions">
+                                <div class="confirm-btn" @onclick="CommitRenameFavorite">确定</div>
+                                <div class="confirm-btn" @onclick="@(() => _favRenameModalOpen.Value = false)">取消</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (_netDialogOpen.Value)
+                {
+                    <div class="modal-overlay" @onclick="CloseNetworkDialog">
+                        <div class="props-dialog net-dialog" @onclick="@(e => e.StopPropagation())">
+                            <div class="props-head">
+                                <text class="details-title">添加网络位置</text>
+                                <div class="icon-btn" @onclick="CloseNetworkDialog"><Icon Document="@LucideIcons.X" Size="14px" /></div>
+                            </div>
+                            <text class="net-hint">选择一个协议并填写信息，连接后即可在侧栏「网络」中访问。</text>
+                            <div class="net-tabs">
+                                @foreach (string kind in NetKinds())
+                                {
+                                    <div @key="kind" class="@NetKindTabClass(kind)" @onclick="@(() => _netKind.Value = kind)">@kind</div>
+                                }
+                            </div>
+                            <div class="net-fields">
+                                @if (_netKind.Value == "共享文件夹")
+                                {
+                                    <div class="net-field"><text class="net-label">服务器 / 地址</text><input class="net-field-input" @ref="_netFirstInputRef" value="@_netServer.Value" @oninput="@(e => _netServer.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="NAS-01 或 192.168.1.10" /></div>
+                                    <div class="net-field"><text class="net-label">共享名</text><input class="net-field-input" value="@_netShare.Value" @oninput="@(e => _netShare.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="media" /></div>
+                                }
+                                else if (_netKind.Value == "SFTP")
+                                {
+                                    <div class="net-field"><text class="net-label">主机名</text><input class="net-field-input" @ref="_netFirstInputRef" value="@_netServer.Value" @oninput="@(e => _netServer.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="sftp.example.com" /></div>
+                                    <div class="net-field net-field-row">
+                                        <div class="net-field"><text class="net-label">端口</text><input class="net-field-input net-field-short" value="@_netShare.Value" @oninput="@(e => _netShare.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="22" /></div>
+                                        <div class="net-field"><text class="net-label">路径（可选）</text><input class="net-field-input" value="@_netPath.Value" @oninput="@(e => _netPath.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="/upload" /></div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="net-field"><text class="net-label">WebDAV 地址</text><input class="net-field-input" @ref="_netFirstInputRef" value="@_netServer.Value" @oninput="@(e => _netServer.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="https://dav.example.com" /></div>
+                                    <div class="net-field"><text class="net-label">路径（可选）</text><input class="net-field-input" value="@_netPath.Value" @oninput="@(e => _netPath.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="/remote.php/dav" /></div>
+                                }
+                                <div class="net-field net-field-row">
+                                    <div class="net-field"><text class="net-label">驱动器号（可选）</text><input class="net-field-input net-field-short" value="@_netDrive.Value" @oninput="@(e => _netDrive.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="Z" /></div>
+                                    <div class="net-field"><text class="net-label">用户名（可选）</text><input class="net-field-input" value="@_netUser.Value" @oninput="@(e => _netUser.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="用户名" /></div>
+                                </div>
+                                <div class="net-field"><text class="net-label">密码（可选，不写入设置文件）</text><input class="net-field-input" type="password" value="@_netPassword.Value" @oninput="@(e => _netPassword.Value = e.Value)" @onkeydown="OnNetFieldKeyDown" placeholder="密码" /></div>
+                                <div class="net-check" @onclick="@(() => _netRemember.Value = !_netRemember.Value)"><text class="@(_netRemember.Value ? "net-check-box net-check-box-on" : "net-check-box")">@(_netRemember.Value ? "✓" : "")</text><text>记住我的凭据（映射为持久连接）</text></div>
+                            </div>
+                            @if (_netMessage.Value.Length > 0)
+                            {
+                                <text class="net-message">@_netMessage.Value</text>
+                            }
+                            @if (_netMountCommand.Value.Length > 0)
+                            {
+                                <div class="net-cmd"><text class="net-cmd-label">挂载命令（SFTP/WebDAV 需本机安装 rclone）</text><text class="net-cmd-text">@_netMountCommand.Value</text><div class="net-add-btn" @onclick="CopyNetMountCommand">复制命令</div></div>
+                            }
+                            <div class="confirm-actions">
+                                <div class="confirm-btn confirm-btn-primary" @onclick="ConnectNetworkShare">连接</div>
+                                <div class="confirm-btn" @onclick="CloseNetworkDialog">取消</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (_dupOpen.Value)
+                {
+                    <div class="modal-overlay" @onclick="CloseDuplicateFinder">
+                        <div class="props-dialog dup-dialog" @onclick="@(e => e.StopPropagation())">
+                            <div class="props-head">
+                                <text class="details-title">重复文件查找</text>
+                                <div class="icon-btn" @onclick="CloseDuplicateFinder"><Icon Document="@LucideIcons.X" Size="14px" /></div>
+                            </div>
+                            <text class="net-hint">扫描当前文件夹（不递归）：先按大小分组、同大小才算 SHA-256。每组保留第一个，其余可一键删除。</text>
+                            <div class="dup-summary">
+                                <text>@_dupMessage.Value</text>
+                                <div class="confirm-btn confirm-btn-primary" @onclick="ScanDuplicates">@(_dupScanning.Value ? "扫描中…" : "开始扫描")</div>
+                            </div>
+                            <div class="dup-list">
+                                @foreach (var group in _dupGroups.Value)
+                                {
+                                    <div @key="group.Hash" class="dup-group">
+                                        <div class="dup-group-head">
+                                            <text class="dup-group-title">@FileSizeFormatter.Format(group.Length) × @group.Files.Length 个 · 可释放 @FileSizeFormatter.Format(group.WastedBytes)</text>
+                                        </div>
+                                        @for (int i = 0; i < group.Files.Length; i++)
+                                        {
+                                            FileEntry f = group.Files[i];
+                                            int fi = i;
+                                            <div @key="f.FullPath" class="dup-file">
+                                                <text class="dup-file-badge">@(i == 0 ? "保留" : "副本")</text>
+                                                <text class="dup-file-name">@f.Name</text>
+                                                <text class="dup-file-path">@f.FullPath</text>
+                                                @if (i > 0)
+                                                {
+                                                    <div class="dup-file-del" @onclick="@(() => DeleteDuplicate(group, fi))" title="删除此副本"><Icon Document="@LucideIcons.X" Size="12px" /></div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                @if (!_dupScanning.Value && _dupGroups.Value.Length == 0 && _dupMessage.Value.Contains("扫描完成"))
+                                {
+                                    <text class="dup-empty">未发现重复文件</text>
+                                }
+                            </div>
+                            <div class="confirm-actions">
+                                <div class="confirm-btn" @onclick="DeleteAllDuplicateCopies">删除全部副本</div>
+                                <div class="confirm-btn" @onclick="CloseDuplicateFinder">关闭</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <div class="page-body">
+                    <ContextMenu Items="@(_virtualFolder.Value == "回收站" ? RecycleBinMenuItems() : BlankMenuItems())">
+                    <div class="@PageContentClass()">
+                        @if (_page.Value == "home")
+                        {
+                            <text class="section-title">收藏夹</text>
+                            <div class="fav-card-grid">
+                                @foreach (var fav in _favorites)
+                                {
+                                    <div @key="fav.Label" class="fav-card" @onclick="@(() => FavoriteClick(fav.Label))">
+                                        <Svg Document="@FileIcons.Favorite(fav.Label)" Width="30" Height="30" />
+                                        <text>@fav.Label</text>
+                                    </div>
+                                }
+                            </div>
+
+                            <text class="section-title">驱动器</text>
+                            <div class="drive-grid">
+                                @foreach (var drive in _drives)
+                                {
+                                    <div @key="drive.Name" class="drive-card" @onclick="@(() => DriveClick(drive.Name))">
+                                        <div class="drive-card-title">
+                                            <Svg Document="@FileIcons.DriveIcon" Width="18" Height="18" />
+                                            <text>@drive.Label</text>
+                                        </div>
+                                        <ProgressBar Value="@drive.UsedPercent" Minimum="0" Maximum="100" Class="drive-progress" />
+                                        <text class="drive-card-info">@drive.AvailableText，共 @drive.TotalText</text>
+                                    </div>
+                                }
+                            </div>
+
+                            @if (GetBool("HomeShowRecent"))
+                            {
+                                <text class="section-title">最近使用的文件</text>
+                                @if (_recent.Length == 0)
+                                {
+                                    <div class="recent-empty">
+                                        <text>打开文件后，这里会显示最近使用的文件</text>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="recent-list">
+                                        @foreach (var file in _recent)
+                                        {
+                                            <div @key="file.Name" class="recent-row" @onclick="@(() => RecentClick(file))">
+                                                <div class="recent-icon"><Svg Document="@FileIcons.ForKind(file.Kind)" Width="20" Height="20" /></div>
+                                                <div class="recent-main">
+                                                    <text class="recent-name">@file.Name</text>
+                                                    <text class="recent-location">@RecentLocationText(file.Location)</text>
+                                                </div>
+                                                <text class="recent-when">@file.When</text>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            }
+                        }
+                        else
+                        {
+                            @if (_searching.Value)
+                            {
+                                <div class="search-progress">
+                                    <Icon Document="@LucideIcons.Search" Size="15px" />
+                                    <text>正在搜索 “@_search.Value”…（@_searchScope.Value）</text>
+                                    <text class="search-progress-hint">范围越大耗时越长，可随时点“清除搜索”中止</text>
+                                    <div class="search-progress-spacer"></div>
+                                    <div class="search-result-bar-btn" @onclick="ClearSearch">清除搜索</div>
+                                </div>
+                            }
+                            @if (ShowSearchResultBar())
+                            {
+                                <div class="search-result-bar">
+                                    <Icon Document="@LucideIcons.Search" Size="15px" />
+                                    <text class="search-result-bar-label">搜索结果</text>
+                                    <text class="search-result-bar-query">“@_search.Value”</text>
+                                    <text class="search-result-bar-count">@_entries.Value.Length 个匹配项</text>
+                                    <text class="search-result-bar-scope">@_searchScope.Value</text>
+                                    <div class="search-result-bar-spacer"></div>
+                                    <div class="search-result-bar-btn" @onclick="OpenSearchOptions">搜索选项</div>
+                                    <div class="search-result-bar-btn" @onclick="ClearSearch">清除搜索</div>
+                                </div>
+                            }
+                            @if (NoSearchResults())
+                            {
+                                <div class="empty-search">
+                                    <Icon Document="@LucideIcons.Search" Size="42px" />
+                                    <text class="empty-search-title">没有找到匹配项</text>
+                                    <text class="empty-search-hint">试试扩大搜索范围或调整筛选条件：@_search.Value</text>
+                                    <div class="empty-search-actions">
+                                        @if (_searchScope.Value == "当前文件夹")
+                                        {
+                                            <div class="empty-search-btn" @onclick="@(() => ExpandSearch("包含子文件夹"))">搜索子文件夹</div>
+                                        }
+                                        @if (_searchScope.Value != "整台电脑" && GetBool("WholeComputerSearch"))
+                                        {
+                                            <div class="empty-search-btn" @onclick="@(() => ExpandSearch("整台电脑"))">搜索整台电脑</div>
+                                        }
+                                        <div class="empty-search-btn" @onclick="ClearFilters">清除筛选条件</div>
+                                    </div>
+                                </div>
+                            }
+                            else if (_viewMode.Value == "timeline")
+                            {
+                                <div class="timeline-view">
+                                    @foreach (TimelineGroup group in TimelineGroups())
+                                    {
+                                        <div @key="group.Key" class="timeline-group">
+                                            <text class="timeline-heading">@group.Label</text>
+                                            <div class="timeline-strip">
+                                                @foreach (FileEntry entry in group.Entries)
+                                                {
+                                                    <div @key="entry.FullPath" class="@CardItemClass(entry)" @onclick="@(e => SelectEntry(entry, e))">
+                                                        @if (CardThumbPath(entry) is string thumbPath)
+                                                        {
+                                                            <img src="@thumbPath" alt="@entry.Name" width="96" height="72" class="card-thumb" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <Svg Document="@FileIcons.For(entry.IsDirectory, entry.Extension)" Width="40" Height="40" />
+                                                        }
+                                                        <text class="card-name">@CardName(entry)</text>
+                                                        <text class="card-meta">@entry.ModifiedText</text>
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else if (_viewMode.Value == "card")
+                            {
+                                <div class="card-grid">
+                                    @foreach (FileEntry entry in VisibleGridEntries())
+                                    {
+                                        <div @key="entry.FullPath" class="@CardItemClass(entry)" @onclick="@(e => SelectEntry(entry, e))">
+                                            @if (CardThumbPath(entry) is string thumbPath)
+                                            {
+                                                <img src="@thumbPath" alt="@entry.Name" width="112" height="78" class="card-thumb" />
+                                            }
+                                            else
+                                            {
+                                                <Svg Document="@FileIcons.For(entry.IsDirectory, entry.Extension)" Width="44" Height="44" />
+                                            }
+                                            <text class="card-name">@CardName(entry)</text>
+                                            <text class="card-meta">@CardMeta(entry)</text>
+                                        </div>
+                                    }
+                                    @if (!_gridShowAll.Value && _entries.Value.Length > 300)
+                                    {
+                                        <div class="grid-show-all" @onclick="@(() => _gridShowAll.Value = true)">显示全部（共 @_entries.Value.Length 项，当前仅显示前 300 项）</div>
+                                    }
+                                </div>
+                            }
+                            else if (_viewMode.Value == "list")
+                            {
+                                <div class="file-header">
+                                    <div class="tree-caret tree-caret-spacer"></div>
+                                    @if (GetBool("CheckBoxes")) { <div class="row-checkbox row-checkbox-spacer"></div> }
+                                    <div class="file-kind"></div>
+                                    @foreach (var column in VisibleColumns())
+                                    {
+                                        <div @key="column.Header" class="@column.HeaderClass" @onclick="@(() => ToggleSort(column.Sort))">
+                                            <text>@column.Header</text>
+                                            @if (_sortColumn.Value == column.Sort)
+                                            {
+                                                <Icon Document="@(_descending.Value ? LucideIcons.ChevronDown : LucideIcons.ChevronUp)" Size="12px" />
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                                <ItemsRepeater ItemsSource="@_displayEntries.Value"
+                                               ItemKey="@(item => ((FileEntry)item!).FullPath + "#" + ((FileEntry)item!).Depth + "|" + (_selectedPaths.Value.Contains(((FileEntry)item!).FullPath) ? "1" : "0") + "~" + _folderSizesVersion.Value)"
+                                               ItemTemplate="@_rowTemplate"
+                                               ItemHeight="34"
+                                               Overscan="8"
+                                               ScrollController="@_scroll"
+                                               Class="file-list" />
+                            }
+                            else
+                            {
+                                <div class="grid-view">
+                                    @foreach (FileEntry entry in VisibleGridEntries())
+                                    {
+                                        <div @key="entry.FullPath" class="@GridItemClass(entry)" @onclick="@(e => SelectEntry(entry, e))">
+                                            @if (FileIcons.TryShellIcon(entry.FullPath, entry.IsDirectory, GridIconSize) is { } shellIcon)
+                                            {
+                                                <div class="shell-icon">
+                                                    <img src="@shellIcon" alt="@entry.Name" width="@GridIconSize" height="@GridIconSize" class="shell-icon-main" />
+                                                    @if (FileIcons.TryShellOverlay(entry.FullPath, entry.IsDirectory, GridIconSize) is { } shellOverlay)
+                                                    {
+                                                        <img src="@shellOverlay" alt="" width="@(GridIconSize / 2)" height="@(GridIconSize / 2)" class="shell-icon-overlay" />
+                                                    }
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <Svg Document="@FileIcons.For(entry.IsDirectory, entry.Extension)" Width="@GridIconSize" Height="@GridIconSize" />
+                                            }
+                                            <text>@entry.Name</text>
+                                            @if (TagService.TagsOf(_settings, entry.FullPath).Length > 0)
+                                            {
+                                                <text class="entry-tag">@string.Join(",", TagService.TagsOf(_settings, entry.FullPath))</text>
+                                            }
+                                        </div>
+                                    }
+                                    @if (!_gridShowAll.Value && _entries.Value.Length > 300)
+                                    {
+                                        <div class="grid-show-all" @onclick="@(() => _gridShowAll.Value = true)">显示全部（共 @_entries.Value.Length 项，当前仅显示前 300 项）</div>
+                                    }
+                                </div>
+                            }
+                        }
+                        @if (_dualPane.Value && _page.Value == "browse")
+                        {
+                            <div class="pane-divider"></div>
+                            <div class="page-content right-pane">
+                                <div class="pane-path">@_rightPath.Value</div>
+                                <div class="file-header">
+                                    <div class="file-kind"></div>
+                                    @foreach (var column in VisibleColumns())
+                                    {
+                                        <div @key="column.Header" class="@column.HeaderClass">@column.Header</div>
+                                    }
+                                </div>
+                                <ItemsRepeater ItemsSource="@_rightEntries.Value"
+                                               ItemKey="@(item => ((FileEntry)item!).FullPath)"
+                                               ItemTemplate="@_rightRowTemplate"
+                                               ItemHeight="34"
+                                               Overscan="8"
+                                               Class="file-list" />
+                            </div>
+                        }
+                    </div>
+                    </ContextMenu>
+
+                    @if (!_dualPane.Value && _page.Value == "browse")
+                    {
+                        <div class="details">
+                            <div class="details-head-row">
+                                <text class="details-title">信息</text>
+                                <div class="icon-btn" @onclick="TogglePreview" title="显示或隐藏预览"><Icon Document="@(_previewOpen.Value ? UiIcons.Eye : UiIcons.EyeOff)" Size="14px" /></div>
+                            </div>
+                            <div class="detail-hero-card">
+                                @if (PreviewImagePath() is string cardImg)
+                                {
+                                    <img src="@cardImg" alt="@DetailName" width="188" height="148" class="detail-card-image" />
+                                }
+                                else
+                                {
+                                    <Svg Document="@DetailIcon" Width="56" Height="56" />
+                                }
+                                <text class="detail-big-name">@DetailName</text>
+                            </div>
+                            <div class="detail-actions">
+                                <div class="icon-btn" @onclick="OpenSelected" title="打开"><Icon Document="@UiIcons.ExternalLink" Size="14px" /></div>
+                                <div class="icon-btn" @onclick="@(() => CopyPath(FindSelected()))" title="复制路径"><Icon Document="@LucideIcons.Copy" Size="14px" /></div>
+                                <div class="icon-btn" @onclick="ToggleFavoriteSelected" title="加入收藏夹"><Icon Document="@UiIcons.Star" Size="14px" /></div>
+                                <div class="icon-btn" @onclick="ToggleProps" title="属性 (Alt+Enter)"><Icon Document="@LucideIcons.Info" Size="14px" /></div>
+                            </div>
+                            @if (_previewOpen.Value && PreviewImagePath() is null && PreviewText().Length > 0)
+                            {
+                                <div class="preview-pane">
+                                    <text class="preview-body">@PreviewText()</text>
+                                </div>
+                            }
+                            <div class="detail-line"><text class="detail-key">类型</text><text>@DetailType</text></div>
+                            <div class="detail-line"><text class="detail-key">大小</text><text>@DetailSize</text></div>
+                            <div class="detail-line"><text class="detail-key">修改日期</text><text>@DetailModified</text></div>
+                            <div class="detail-line"><text class="detail-key">属性</text><text>@DetailAttributes</text></div>
+                            <div class="detail-line"><text class="detail-key">位置</text><text>@_path.Value</text></div>
+                            <div class="detail-fullpath">@DetailFullPath</div>
+                            <div class="dual-toggle" @onclick="ToggleProps">属性 (Alt+Enter)</div>
+                        </div>
+                    }
+                </div>
+
+                @if (_propsOpen.Value)
+                {
+                    <div class="modal-overlay">
+                        <div class="props-dialog">
+                            <div class="props-head">
+                                <text class="details-title">属性</text>
+                                <div class="icon-btn" @onclick="ToggleProps"><Icon Document="@LucideIcons.X" Size="14px" /></div>
+                            </div>
+                            <div class="props-hero">
+                                <Svg Document="@DetailIcon" Width="48" Height="48" />
+                                <text class="props-name">@DetailName</text>
+                            </div>
+                            <div class="props-tabs">
+                                <div class="props-tab @(_propsTab.Value == "常规" ? "props-tab-active" : "")" @onclick="@(() => _propsTab.Value = "常规")"><text>常规</text></div>
+                                <div class="props-tab @(_propsTab.Value == "详细信息" ? "props-tab-active" : "")" @onclick="@(() => SwitchPropsTab("详细信息"))"><text>详细信息</text></div>
+                            </div>
+                            @if (_propsTab.Value == "常规")
+                            {
+                                <div class="detail-line"><text class="detail-key">类型</text><text>@DetailType</text></div>
+                                <div class="detail-line"><text class="detail-key">大小</text><text>@DetailSize</text></div>
+                                <div class="detail-line"><text class="detail-key">创建日期</text><text>@_propsCreated.Value</text></div>
+                                <div class="detail-line"><text class="detail-key">修改日期</text><text>@DetailModified</text></div>
+                                <div class="detail-line"><text class="detail-key">访问日期</text><text>@_propsAccessed.Value</text></div>
+                                @if (_propsContains.Value != "—") { <div class="detail-line"><text class="detail-key">包含</text><text>@_propsContains.Value</text></div> }
+                                <div class="detail-line"><text class="detail-key">属性</text><text>@DetailAttributes</text></div>
+                                <div class="detail-line"><text class="detail-key">位置</text><text>@_path.Value</text></div>
+                                <div class="detail-line"><text class="detail-key">完整路径</text><text class="detail-fullpath">@DetailFullPath</text></div>
+                                <div class="props-flags">
+                                    <div class="props-flag" @onclick="@(() => _propsReadOnly.Value = !_propsReadOnly.Value)">
+                                        <div class="row-checkbox @(_propsReadOnly.Value ? "row-checkbox-on" : "")">@if (_propsReadOnly.Value) { <Icon Document="@LucideIcons.Check" Size="11px" /> }</div>
+                                        <text>只读</text>
+                                    </div>
+                                    <div class="props-flag" @onclick="@(() => _propsHidden.Value = !_propsHidden.Value)">
+                                        <div class="row-checkbox @(_propsHidden.Value ? "row-checkbox-on" : "")">@if (_propsHidden.Value) { <Icon Document="@LucideIcons.Check" Size="11px" /> }</div>
+                                        <text>隐藏</text>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="detail-line"><text class="detail-key">创建时间</text><text>@_propsCreated.Value</text></div>
+                                <div class="detail-line"><text class="detail-key">SHA-256</text><text class="detail-fullpath">@_propsHash.Value</text></div>
+                                <div class="detail-line"><text class="detail-key">路径</text><text class="detail-fullpath">@DetailFullPath</text></div>
+                                <div class="props-hash-actions">
+                                    <div class="confirm-btn" @onclick="RecomputePropsHash">计算 SHA-256</div>
+                                </div>
+                            }
+                            <div class="confirm-actions">
+                                <div class="confirm-btn" @onclick="ToggleProps">关闭</div>
+                                <div class="confirm-btn confirm-btn-primary" @onclick="ApplyProps">应用</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (_confirmDeleteOpen.Value)
+                {
+                    <div class="modal-overlay">
+                        <div class="props-dialog confirm-dialog">
+                            <div class="props-head"><text class="details-title">@_confirmTitle.Value</text></div>
+                            <div class="confirm-body">
+                                <text>@_confirmMessage.Value</text>
+                                <div class="confirm-names">
+                                    @foreach (string p in _pendingDelete.Value.Take(20))
+                                    {
+                                        <text @key="p" class="confirm-name">@Path.GetFileName(p.TrimEnd('\\', '/'))</text>
+                                    }
+                                    @if (_pendingDelete.Value.Length > 20)
+                                    {
+                                        <text class="confirm-name">… 以及其余 @(_pendingDelete.Value.Length - 20) 项</text>
+                                    }
+                                </div>
+                            </div>
+                            <div class="confirm-actions">
+                                <div class="confirm-btn" @onclick="CancelDelete">取消</div>
+                                <div class="confirm-btn confirm-btn-primary" @onclick="ConfirmDelete">@_confirmActionLabel.Value</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                @if (_collisionOpen.Value)
+                {
+                    <div class="modal-overlay">
+                        <div class="props-dialog confirm-dialog">
+                            <div class="props-head"><text class="details-title">名称冲突</text></div>
+                            <div class="confirm-body">
+                                <text>目标位置已有同名项目（共 @_collisionCount.Value 项）。选择一次，应用到全部：</text>
+                                <div class="confirm-names">
+                                    @foreach (string n in _collisionNames.Value.Take(10))
+                                    {
+                                        <text @key="n" class="confirm-name">@n</text>
+                                    }
+                                    @if (_collisionNames.Value.Length > 10)
+                                    {
+                                        <text class="confirm-name">… 以及其余 @(_collisionNames.Value.Length - 10) 项</text>
+                                    }
+                                </div>
+                            </div>
+                            <div class="confirm-actions">
+                                <div class="confirm-btn" @onclick="CancelCollision">取消</div>
+                                <div class="confirm-btn" @onclick="@(() => ResolveCollision(NameCollision.Skip))">跳过</div>
+                                <div class="confirm-btn" @onclick="@(() => ResolveCollision(NameCollision.Replace))">替换</div>
+                                <div class="confirm-btn confirm-btn-primary" @onclick="@(() => ResolveCollision(NameCollision.GenerateUnique))">保留两者</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <div class="statusbar">
+                    <div class="status-left"><text>@_status.Value</text></div>
+                    <div class="status-right">
+                        <text>@ItemCountText</text>
+                        <text>@SelectionSummary</text>
+                        <text>@SelectionSizeText</text>
+                        <div class="status-task" @onclick="ToggleTaskCenter">任务 (@_tasks.Value.Length)</div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (_gotoOpen.Value)
+    {
+        <div class="modal-overlay">
+            <div class="goto-dialog">
+                <div class="palette-input-row">
+                    <Icon Document="@LucideIcons.Folder" Size="18px" />
+                    <input class="palette-input" value="@_gotoValue.Value"
+                           @oninput="@(e => _gotoValue.Value = e.Value)"
+                           @onkeydown="OnGotoKeyDown"
+                           placeholder="前往文件夹（输入路径或选择历史）…" />
+                    <div class="palette-esc" @onclick="CloseGoto">Esc</div>
+                </div>
+                <text class="goto-caption">@(_gotoValue.Value.Trim().Length == 0 ? "最近访问" : "匹配的位置")</text>
+                <div class="palette-list">
+                    @foreach (string path in GotoSuggestions())
+                    {
+                        <div @key="path" class="palette-item" @onclick="@(() => AcceptGoto(path))">
+                            <Icon Document="@LucideIcons.Folder" Size="16px" />
+                            <text class="palette-item-title">@path</text>
+                        </div>
+                    }
+                </div>
+                <div class="palette-foot"><text>Ctrl+G 前往文件夹　Enter 打开　Esc 关闭</text></div>
+            </div>
+        </div>
+    }
+
+    @if (_paletteOpen.Value)
+    {
+        <div class="modal-overlay">
+            <div class="palette">
+                <div class="palette-input-row">
+                    <Icon Document="@LucideIcons.Search" Size="18px" />
+                    <input class="palette-input" value="@_paletteQuery.Value"
+                           @oninput="@(e => OnPaletteInput(e.Value))"
+                           placeholder="输入命令名称…" />
+                    <div class="palette-esc" @onclick="ClosePalette">Esc</div>
+                </div>
+                <div class="palette-list">
+                    @foreach (var command in FilteredPaletteCommands())
+                    {
+                        <div @key="command.Id" class="@PaletteItemClass(command.Index)" @onclick="@(() => RunPaletteCommand(command))">
+                            <Svg Document="@command.Icon" Width="16" Height="16" />
+                            <text class="palette-item-title">@command.Title</text>
+                            <text class="palette-item-hint">@command.Hint</text>
+                        </div>
+                    }
+                    @if (FilteredPaletteCommands().Length == 0)
+                    {
+                        <text class="palette-empty">没有匹配的命令</text>
+                    }
+                </div>
+                <div class="palette-foot">
+                    <text>↑ ↓ 选择　Enter 执行　Esc 关闭</text>
+                    <text>Ctrl+Shift+P 命令面板</text>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (_taskCenterOpen.Value)
+    {
+        <div class="task-center" @onpointerdown="e => e.StopPropagation()">
+            <div class="task-head">
+                <text class="task-title">操作历史</text>
+                <div class="icon-btn" @onclick="ToggleTaskCenter" title="关闭"><Icon Document="@LucideIcons.X" Size="12px" /></div>
+            </div>
+            <div class="task-tabs">
+                <div class="@TaskTabClass("tasks")" @onclick="@(() => _taskTab.Value = "tasks")">任务进度</div>
+                <div class="@TaskTabClass("history")" @onclick="@(() => _taskTab.Value = "history")">撤销 / 重做</div>
+            </div>
+            @if (_taskTab.Value == "tasks")
+            {
+                @if (_unfinished.Value.Length > 0)
+                {
+                    <text class="task-subtitle task-warn">上次未正常结束的操作（请核对源与目标）</text>
+                    <div class="task-list">
+                        @foreach (AwAUI.Files.Core.Services.OperationJournal.Entry entry in _unfinished.Value)
+                        {
+                            <div @key="entry.Id" class="history-row unfinished-row">
+                                <text class="history-detail">@AwAUI.Files.Core.Services.OperationJournal.Describe(entry)</text>
+                                <div class="dual-toggle" @onclick="@(() => AcknowledgeUnfinished(entry.Id))">已核对</div>
+                            </div>
+                        }
+                        <div class="dual-toggle" @onclick="AcknowledgeAllUnfinished">全部已核对</div>
+                    </div>
+                }
+                <div class="task-list">
+                    @foreach (TaskItem task in _tasks.Value)
+                    {
+                        <div @key="task.Id" class="@TaskRowClass(task)">
+                            <text class="task-kind">@task.Kind</text>
+                            <text class="task-detail">@task.Detail</text>
+                            <ProgressBar Value="@TaskPercent(task)" Minimum="0" Maximum="100" Class="task-bar" />
+                            <text class="task-progress">@TaskProgressText(task)</text>
+                        </div>
+                    }
+                    @if (_tasks.Value.Length == 0)
+                    {
+                        <text class="task-empty">暂无进行中的任务</text>
+                    }
+                </div>
+                <div class="task-actions">
+                    <div class="dual-toggle" @onclick="CancelOperations">取消当前</div>
+                    <div class="dual-toggle" @onclick="ClearFinishedTasks">清除已完成</div>
+                </div>
+            }
+            else
+            {
+                <div class="task-list">
+                    <text class="task-subtitle">可撤销（最近在前）</text>
+                    @foreach (UndoAction action in UndoHistoryEntries())
+                    {
+                        <div @key="@(action.Kind + ":" + string.Join("|", action.After))" class="history-row">
+                            <text class="history-kind">@UndoVerb(action.Kind)</text>
+                            <text class="history-detail">@action.Before.Count 项</text>
+                        </div>
+                    }
+                    @if (_undoRedo.UndoCount == 0) { <text class="task-empty">无可撤销操作</text> }
+                    <text class="task-subtitle">可重做</text>
+                    @foreach (UndoAction action in RedoHistoryEntries())
+                    {
+                        <div @key="@(action.Kind + ":" + string.Join("|", action.After))" class="history-row">
+                            <text class="history-kind">@UndoVerb(action.Kind)</text>
+                            <text class="history-detail">@action.Before.Count 项</text>
+                        </div>
+                    }
+                    @if (_undoRedo.RedoCount == 0) { <text class="task-empty">无可重做操作</text> }
+                </div>
+                <div class="task-actions">
+                    <div class="dual-toggle" @onclick="UndoAll">撤销全部</div>
+                    <div class="dual-toggle" @onclick="RedoAll">重做全部</div>
+                    <div class="dual-toggle" @onclick="Undo">撤销一步</div>
+                    <div class="dual-toggle" @onclick="Redo">重做一步</div>
+                </div>
+            }
+        </div>
+    }
+
+    @if (_quickLookOpen.Value)
+    {
+        <div class="quicklook-overlay" @onclick="CloseQuickLook">
+            <div class="quicklook-window" @onclick="@(() => { })">
+                <div class="quicklook-head">
+                    <Icon Document="@UiIcons.Eye" Size="15px" />
+                    <text class="quicklook-title">@QuickLookName</text>
+                    <text class="quicklook-hint">空格 / Esc 关闭</text>
+                    <div class="icon-btn" @onclick="CloseQuickLook" title="关闭"><Icon Document="@LucideIcons.X" Size="14px" /></div>
+                </div>
+                <div class="quicklook-body">
+                    @if (QuickLookImagePath() is string img)
+                    {
+                        <img src="@img" alt="@QuickLookName" class="quicklook-image" />
+                    }
+                    else if (_quickLookText.Length > 0)
+                    {
+                        <text class="quicklook-text">@_quickLookText</text>
+                    }
+                    else
+                    {
+                        <Svg Document="@QuickLookIcon" Width="96" Height="96" />
+                        <text class="quicklook-empty">此文件类型无可用预览</text>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (_capturingCommand.Value.Length > 0)
+    {
+        <div class="modal-overlay shortcut-overlay">
+            <div class="props-dialog shortcut-dialog">
+                <div class="props-head"><text class="details-title">设置快捷键 · @CaptureCommandLabel</text></div>
+                <div class="shortcut-capture-body">
+                    <text class="shortcut-capture-tip">请按下新的键位组合（可带 Ctrl / Shift / Alt）</text>
+                    <text class="@(_captureError.Value.Length > 0 ? "shortcut-capture-preview shortcut-capture-invalid" : "shortcut-capture-preview")">
+                        @(_capturePreview.Value.Length > 0 ? _capturePreview.Value : "…")
+                    </text>
+                    @if (_captureError.Value.Length > 0)
+                    {
+                        <text class="shortcut-capture-error">@_captureError.Value</text>
+                    }
+                    <text class="shortcut-capture-hint">Esc 取消 · 冲突键位不会保存</text>
+                </div>
+                <div class="confirm-actions">
+                    <div class="confirm-btn" @onclick="CancelCapture">取消</div>
+                    <div class="confirm-btn" @onclick="@(() => ResetBinding(_capturingCommand.Value))">恢复默认</div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="toast-stack">
+        @if (_toastProgressVisible.Value && ActiveProgressTask() is TaskItem activeTask)
+        {
+            <div class="toast toast-progress">
+                <text class="toast-progress-kind">@activeTask.Kind　@activeTask.Detail</text>
+                <ProgressBar Value="@TaskPercent(activeTask)" Minimum="0" Maximum="100" Class="toast-progress-bar" />
+                <text class="toast-progress-info">@TaskProgressText(activeTask)</text>
+            </div>
+        }
+        @foreach (ToastItem toast in _toasts.Value)
+        {
+            <div @key="toast.Id" class="@(toast.IsError ? "toast toast-error" : "toast")" @onclick="@(() => DismissToast(toast.Id))">
+                <text>@toast.Message</text>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+}
